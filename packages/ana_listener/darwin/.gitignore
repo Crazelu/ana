@@ -1,0 +1,5 @@
+.build/
+.swiftpm/
+
+# Fetched by tool/setup_apple.sh
+/onnxruntime/

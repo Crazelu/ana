@@ -1,0 +1,29 @@
+PODS:
+  - ana_listener (1.0.0):
+    - Flutter
+    - FlutterMacOS
+  - Flutter (1.0.0)
+  - flutter_tts (0.0.1):
+    - Flutter
+
+DEPENDENCIES:
+  - ana_listener (from `.symlinks/plugins/ana_listener/darwin`)
+  - Flutter (from `Flutter`)
+  - flutter_tts (from `.symlinks/plugins/flutter_tts/ios`)
+
+EXTERNAL SOURCES:
+  ana_listener:
+    :path: ".symlinks/plugins/ana_listener/darwin"
+  Flutter:
+    :path: Flutter
+  flutter_tts:
+    :path: ".symlinks/plugins/flutter_tts/ios"
+
+SPEC CHECKSUMS:
+  ana_listener: 514dd96187cd143593fd5b350efe6550312938df
+  Flutter: 71a624a5bc0c04062bf19101d501e466baf2fb47
+  flutter_tts: 35ac3c7d42412733e795ea96ad2d7e05d0a75113
+
+PODFILE CHECKSUM: 4fb51ddf9b3e255680b7cc5d4028f792a3111e3a
+
+COCOAPODS: 1.17.0

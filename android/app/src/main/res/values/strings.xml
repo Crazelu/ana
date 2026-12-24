@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- For the notification of packages/ana_listener. -->
+<resources>
+    <string name="ana_listener_title">Ana is listening</string>
+    <string name="ana_listener_text">Say a word to hear what it means</string>
+</resources>

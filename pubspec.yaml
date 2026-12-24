@@ -1,0 +1,35 @@
+name: ana
+description: "A hands-free dictionary for people reading physical books."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.13.7
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  ana_listener:
+    path: packages/ana_listener
+  flutter_tts: ^4.2.5
+  sqflite: ^2.4.8
+  path: ^1.9.1
+  flutter_markdown_plus: ^1.1.0
+  url_launcher: ^6.3.3
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+  flutter_lints: ^6.0.0
+  sqflite_common_ffi: ^2.4.8
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/dictionary/
+    - assets/speech/
+    - assets/licenses/
+
+  
