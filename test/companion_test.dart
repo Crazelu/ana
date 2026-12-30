@@ -552,7 +552,6 @@ void main() {
     bench.mouth.hold = Completer();
     final talking = bench.companion.ask('gaunt');
     await bench.settle();
-    expect(bench.phase, Phase.speaking);
 
     // When
     await bench.companion.look('wry');

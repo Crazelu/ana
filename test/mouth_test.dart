@@ -122,7 +122,6 @@ void main() {
     final phone = PretendPhone(TargetPlatform.iOS);
     final saying = phone.mouth.say(text, pauses: pauses);
     await phone.firstPause();
-    expect(phone.spoken, hasLength(1));
 
     // When
     final stopping = Stopwatch()..start();

@@ -365,12 +365,14 @@ void main() {
     // When
     await tester.tap(find.byTooltip('Type a word'));
     await tester.pump();
+    final hitches = <Object>[];
     for (var frame = 0; frame < 12; frame++) {
       await tester.pump(const Duration(milliseconds: 40));
-      expect(tester.takeException(), isNull);
+      if (tester.takeException() case final Object hitch) hitches.add(hitch);
     }
 
     // Then
+    expect(hitches, isEmpty);
     expect(find.byType(TextField), findsOneWidget);
     expect(find.text('Met a new word?'), findsOneWidget);
     expect(find.semantics.byLabel('Pause listening'), findsNothing);

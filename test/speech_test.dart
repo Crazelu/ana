@@ -41,16 +41,29 @@ void main() {
   }
 
   test('Given Ana’s dictionary, '
-      'When a word is looked up, '
-      'Then its place leads back to it', () {
+      'When its words are counted, '
+      'Then none are missing', () {
     // Given
-    expect(lexicon.length, greaterThan(280000));
+    final dictionary = lexicon;
 
     // When
-    final place = lexicon.indexOf('incredulous')!;
+    final count = dictionary.length;
 
     // Then
-    expect(lexicon.word(place), 'incredulous');
+    expect(count, greaterThan(280000));
+  });
+
+  test('Given the place of a word in the dictionary, '
+      'When the word there is looked up, '
+      'Then it is the same one', () {
+    // Given
+    final place = lexicon.indexOf('incredulous')!;
+
+    // When
+    final word = lexicon.word(place);
+
+    // Then
+    expect(word, 'incredulous');
   });
 
   for (final (word, kind) in [
