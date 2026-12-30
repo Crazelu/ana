@@ -231,16 +231,28 @@ class _HomePageState extends State<HomePage>
             ],
           );
         }
+        // Her face gets what the text below leaves, within limits.
+        final most = size.maxHeight * 0.73;
         return Column(
           children: [
+            Expanded(
+              child: SizedBox(width: double.infinity, child: face),
+            ),
             AnimatedContainer(
               duration: const Duration(milliseconds: 600),
               curve: Curves.easeInOutCubicEmphasized,
-              height: size.maxHeight * (answer == null ? 0.56 : 0.27),
-              width: double.infinity,
-              child: face,
+              constraints: BoxConstraints(
+                minWidth: size.maxWidth,
+                minHeight: answer == null ? size.maxHeight * 0.44 : most,
+                maxHeight: most,
+              ),
+              child: AnimatedSize(
+                duration: const Duration(milliseconds: 400),
+                curve: Curves.easeInOutCubicEmphasized,
+                alignment: Alignment.topCenter,
+                child: below,
+              ),
             ),
-            Expanded(child: below),
           ],
         );
       },

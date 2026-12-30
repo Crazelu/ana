@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:ana/companion.dart';
 import 'package:ana/speech/ctc_decoder.dart';
 import 'package:ana/speech/grammar.dart';
+import 'package:ana/ui/ana_face.dart';
 import 'package:ana/ui/home_page.dart';
 import 'package:ana/ui/theme.dart';
 import 'package:flutter/material.dart' hide Intent;
@@ -105,6 +106,107 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  group('Given Ana may not use the microphone,', () {
+    /// She is paused, so she hasn't asked for it yet.
+    Future<Bench> openWithoutMicrophone(
+      WidgetTester tester, {
+      Size size = phone,
+    }) async {
+      final bench = await openApp(tester, size: size);
+      bench.ears.allowed = false;
+      await tester.runAsync(bench.companion.pause);
+      await settle(tester, bench);
+      return bench;
+    }
+
+    Future<void> wake(WidgetTester tester, Bench bench) async {
+      await tester.runAsync(bench.companion.wake);
+      await settle(tester, bench);
+    }
+
+    final allow = find.widgetWithText(FilledButton, 'Allow microphone');
+
+    /// Whether all of [button] is in view, without scrolling.
+    bool inView(WidgetTester tester, Finder button) {
+      final page = tester.getRect(
+        find.ancestor(of: button, matching: find.byType(Scrollable)),
+      );
+      final it = tester.getRect(button);
+      return it.top >= page.top && it.bottom <= page.bottom;
+    }
+
+    double faceHeight(WidgetTester tester) =>
+        tester.getSize(find.byType(AnaFace)).height;
+
+    testApp('and the text is large for the screen, '
+        'When she asks for it, '
+        'Then her face makes room for the button', (tester) async {
+      // Given
+      // The letters of the tests' font are as wide as those of larger text.
+      const size = Size(384, 769);
+      final bench = await openWithoutMicrophone(tester, size: size);
+      final before = faceHeight(tester);
+
+      // When
+      await wake(tester, bench);
+
+      // Then
+      expect(inView(tester, allow), isTrue);
+      expect(faceHeight(tester), lessThan(before));
+    });
+
+    testApp('and there is room to spare, '
+        'When she asks for it, '
+        'Then her face stays as big as it was', (tester) async {
+      // Given
+      const size = Size(800, 1280);
+      final bench = await openWithoutMicrophone(tester, size: size);
+      final before = faceHeight(tester);
+
+      // When
+      await wake(tester, bench);
+
+      // Then
+      expect(inView(tester, allow), isTrue);
+      expect(faceHeight(tester), moreOrLessEquals(before, epsilon: 1));
+    });
+
+    testApp('and has asked for it, '
+        'When the reader refuses, '
+        'Then the way to the settings is in view too', (tester) async {
+      // Given
+      final bench = await openWithoutMicrophone(tester);
+      await wake(tester, bench);
+
+      // When
+      await tester.tap(allow);
+      await settle(tester, bench);
+
+      // Then
+      final settings = find.widgetWithText(TextButton, 'Open Settings');
+      expect(inView(tester, allow), isTrue);
+      expect(inView(tester, settings), isTrue);
+    });
+
+    testApp('and her face has made room to ask for it, '
+        'When the reader agrees, '
+        'Then it grows back', (tester) async {
+      // Given
+      final bench = await openWithoutMicrophone(tester);
+      await wake(tester, bench);
+      final before = faceHeight(tester);
+      bench.ears.allowed = true;
+
+      // When
+      await tester.tap(allow);
+      await settle(tester, bench);
+
+      // Then
+      expect(bench.phase, Phase.listening);
+      expect(faceHeight(tester), greaterThan(before));
+    });
+  });
 
   testApp('Given Ana is listening, '
       'When she defines a word, '
