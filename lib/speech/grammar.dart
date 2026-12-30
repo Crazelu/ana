@@ -13,6 +13,12 @@ enum Intent {
 
   /// "Let me spell it."
   dictate,
+
+  /// "Hey Ana."
+  greet,
+
+  /// Just "Ana", which is easily confused with other short words.
+  call,
 }
 
 /// A place in the grammar. Characters and the word slot lead to other nodes.
@@ -180,6 +186,16 @@ const _sentences = <Intent, List<String>>{
     'can i spell it',
     'i want to spell it',
   ],
+  // The speech model mostly writes her name with a double N.
+  Intent.greet: [
+    'hi ana',
+    'hey ana',
+    'hello ana',
+    'hi anna',
+    'hey anna',
+    'hello anna',
+  ],
+  Intent.call: ['ana', 'anna'],
 };
 
 const _space = 0x20;

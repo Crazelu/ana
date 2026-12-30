@@ -19,10 +19,14 @@ app uses the network.
 | "another meaning" | reads the next sense |
 | "say that again", "spell it" | repeats or spells it |
 | "E, N, T, H, R, A, double L, E, D", "let me spell it" | looks up a word you spell, with or without pauses |
+| "hey Ana", "hi Ana", "hello Ana", or just "Ana" | answers "Yes?", "Hello!" or the like |
 | "no" | tries the next word that sounded like it, and fixes the history |
 
 The full list is in `lib/speech/grammar.dart`. A command that is also a word can
 be looked up by asking in full: "define stop".
+
+"Ana" on its own is so short that she misses it often; "hey Ana" is safer. There
+is no need for either, though: she listens all the time.
 
 While she is speaking, Ana only listens for "stop"; tapping her works too. How
 well she hears it depends on how well the device cancels its own echo.

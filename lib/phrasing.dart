@@ -131,3 +131,12 @@ Speech phraseGoAhead() => const Speech('Go ahead, spell it.');
 
 Speech phraseUnknownSpelling() =>
     const Speech("I don't know a word spelled like that. Try it again?");
+
+/// What Ana may answer to "hey Ana". ("Mhm" is misread by some voices.)
+const greetings = [
+  Speech('Mm-hmm?'),
+  Speech('Yes?'),
+  Speech('Hello!'),
+  Speech('Hi!'),
+  Speech('I’m listening.'),
+];

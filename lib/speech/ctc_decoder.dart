@@ -138,6 +138,9 @@ class CtcDecoder {
   /// they are meant as commands. ("Define stop" still looks the word up.)
   static const commandPrior = 3.0;
 
+  /// Lower for "Ana", or she would answer when asked about an arena.
+  static const callPrior = 1.5;
+
   /// Tokens and hypotheses this far below the best are dropped.
   static const _tokenFloor = -11.0;
   static const _beamWidth = 22.0;
@@ -243,7 +246,11 @@ class CtcDecoder {
             (word < 0 ? 0 : lexicon.lengthOf(word));
         final prior =
             letterBonus * letters +
-            (word < 0 ? commandPrior : lexicon.classOf(word).prior);
+            (word >= 0
+                ? lexicon.classOf(word).prior
+                : intent == Intent.call
+                ? callPrior
+                : commandPrior);
         if (hyp.total > bestSound) bestSound = hyp.total;
         final key = (intent, word, _nodes[state.node]!.letters == 0);
         scores[key] = _logAdd(scores[key] ?? _never, hyp.total + prior);

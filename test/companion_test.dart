@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:ana/companion.dart';
+import 'package:ana/phrasing.dart';
 import 'package:ana/speech/ctc_decoder.dart';
 import 'package:ana/speech/grammar.dart';
 import 'package:ana_listener/ana_listener.dart';
@@ -187,6 +188,101 @@ void main() {
 
     // Then
     expect(bench.said.last, startsWith('For another meaning of goose: bozo'));
+  });
+
+  final replies = [for (final greeting in greetings) greeting.text];
+
+  for (final intent in [Intent.greet, Intent.call]) {
+    test('Given Ana is listening, '
+        'When she hears a ${intent.name}, '
+        'Then she answers and goes on listening', () async {
+      // Given
+      final bench = await listening();
+
+      // When
+      await bench.hear(intent);
+
+      // Then
+      expect(bench.said.single, isIn(replies));
+      expect(bench.phase, Phase.listening);
+      expect(bench.ears.muted, isFalse);
+      expect(bench.companion.answer, isNull);
+      expect(bench.remembered, isEmpty);
+    });
+  }
+
+  test('Given Ana is listening, '
+      'When she is greeted again and again, '
+      'Then she never answers the same way twice in a row', () async {
+    // Given
+    final bench = await listening();
+
+    // When
+    for (var i = 0; i < 30; i++) {
+      await bench.hear(Intent.greet);
+    }
+
+    // Then
+    expect(bench.said, hasLength(30));
+    for (var i = 1; i < 30; i++) {
+      expect(bench.said[i], isNot(bench.said[i - 1]));
+    }
+  });
+
+  test('Given Ana has defined a word, '
+      'When she is greeted, '
+      'Then the definition stays as it is', () async {
+    // Given
+    final bench = await defined(['gaunt']);
+    final answer = bench.companion.answer!;
+    final moves = <int>[];
+    bench.companion.progress.addListener(
+      () => moves.add(bench.companion.progress.value),
+    );
+
+    // When
+    await bench.hear(Intent.greet);
+
+    // Then
+    expect(bench.said.last, isIn(replies));
+    expect(bench.companion.spoken.value, bench.said.last.length);
+    expect(bench.companion.answer, same(answer));
+    expect(bench.companion.progress.value, answer.speech.text.length);
+    expect(moves, isEmpty);
+    expect(bench.remembered, ['gaunt']);
+  });
+
+  test('Given Ana was greeted after defining a word, '
+      'When the reader says "synonym", '
+      'Then it is about that word', () async {
+    // Given
+    final bench = await defined(['happy']);
+    await bench.hear(Intent.greet);
+
+    // When
+    await bench.hear(Intent.synonyms);
+
+    // Then
+    expect(bench.said.last, contains('happy'));
+    expect(bench.said.last, isNot(isIn(replies)));
+  });
+
+  test('Given Ana is making out a greeting, '
+      'When the reader speaks on, '
+      'Then she lets them finish', () async {
+    // Given
+    final bench = await listening();
+    final thinking = bench.thinking = Completer();
+    await bench.hear(Intent.greet);
+
+    // When
+    bench.ears.controller.add(const SpeechStarted());
+    thinking.complete();
+    await bench.settle();
+
+    // Then
+    expect(bench.said, isEmpty);
+    expect(bench.phase, Phase.hearing);
   });
 
   test('Given Ana is listening, '
@@ -852,6 +948,22 @@ void main() {
     expect(bench.said, isEmpty);
     expect(bench.companion.spelling, 'enth');
     expect(bench.ears.kept, 3);
+  });
+
+  test('Given the start of a word has been spelled, '
+      'When more letters sound like "Ana", '
+      'Then she goes on collecting', () async {
+    // Given
+    final bench = await listening();
+    await bench.hearLetters(letters('enth', words: ['tenth']));
+
+    // When
+    await bench.hear(Intent.call);
+
+    // Then
+    expect(bench.said, isEmpty);
+    expect(bench.companion.spelling, 'enth');
+    expect(bench.ears.kept, 2);
   });
 
   test('Given letters have been misheard as words, '

@@ -185,7 +185,7 @@ class _HomePageState extends State<HomePage>
         child: AnaFace(
           phase: _ana.phase,
           level: _ana.level,
-          progress: _ana.progress,
+          progress: _ana.spoken,
         ),
       ),
     );

@@ -20,8 +20,9 @@ void main() {
   );
   final decoder = CtcDecoder(lexicon, tokens);
 
-  /// Model output that spells [text], one confident token per two frames.
-  Float32List saying(String text) {
+  /// Model output that spells [text], one confident token per two frames. The
+  /// first token of [unclear] is just as likely to be the second.
+  Float32List saying(String text, {(String, String)? unclear}) {
     final width = tokens.length;
     var rest = text.split(' ').map((w) => '\u2581$w').join();
     final path = <int>[width - 1];
@@ -36,6 +37,10 @@ void main() {
       ..fillRange(0, path.length * width, math.log(0.05 / width));
     for (final (t, token) in path.indexed) {
       out[t * width + token] = math.log(0.95);
+      if (unclear case (final said, final other) when tokens[token] == said) {
+        out[t * width + token] = math.log(0.475);
+        out[t * width + tokens.indexOf(other)] = math.log(0.475);
+      }
     }
     return out;
   }
@@ -166,6 +171,7 @@ void main() {
     ('define stop', Intent.define, 'stop'),
     ('synonyms for happy', Intent.synonyms, 'happy'),
     ('what does ad hoc mean', Intent.define, 'ad hoc'),
+    ('define anna', Intent.define, 'anna'),
   ]) {
     test('Given Ana has answered, '
         'When the reader says "$text", '
@@ -183,18 +189,61 @@ void main() {
     });
   }
 
-  test('Given "oh no" comes close to a correction, '
-      'When Ana decides what it means, '
-      'Then it is not for her', () {
+  for (final (text, intent) in [
+    ('hi ana', Intent.greet),
+    ('hey ana', Intent.greet),
+    ('hello ana', Intent.greet),
+    ('hi anna', Intent.greet),
+    ('hey anna', Intent.greet),
+    ('hello anna', Intent.greet),
+    ('ana', Intent.call),
+    ('anna', Intent.call),
+  ]) {
+    test('Given nothing has been asked yet, '
+        'When the reader says "$text", '
+        'Then Ana knows she is meant', () {
+      // Given
+      const hasAnswer = false;
+
+      // When
+      final heard = decoder.decode(saying(text));
+
+      // Then
+      expect(interpret(heard, hasAnswer: hasAnswer)?.intent, intent);
+    });
+  }
+
+  test('Given "arena" is said so that it could be "Ana", '
+      'When it is decoded, '
+      'Then it is the word', () {
     // Given
-    const heard = Decoding([Reading(Intent.wrongWord, null, 0)], 'oh no', 0.8);
+    final sound = saying('arena', unclear: ('\u2581are', '\u2581a'));
 
     // When
-    final meant = interpret(heard, hasAnswer: true);
+    final heard = decoder.decode(sound);
 
     // Then
-    expect(meant, isNull);
+    expect(heard.readings.first.word, 'arena');
+    expect(heard.readings.map((r) => r.intent), contains(Intent.call));
   });
+
+  for (final (text, reading, misfit) in [
+    ('hello and how was your day', const Reading(Intent.greet, null, 0), 0.9),
+    ('oh no', const Reading(Intent.wrongWord, null, 0), 0.8),
+  ]) {
+    test('Given "$text" comes close to a ${reading.intent.name}, '
+        'When Ana decides what it means, '
+        'Then it is not for her', () {
+      // Given
+      final heard = Decoding([reading], text, misfit);
+
+      // When
+      final meant = interpret(heard, hasAnswer: true);
+
+      // Then
+      expect(meant, isNull);
+    });
+  }
 
   test('Given Ana has not been asked anything, '
       'When the reader says "let me spell it", '
@@ -229,6 +278,8 @@ void main() {
       'yeah i know right',
       'okay',
       'yeah',
+      'hello',
+      'hello anna how was your day',
     ])
       ('"$chatter"', saying(chatter)),
     (

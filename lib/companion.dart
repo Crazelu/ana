@@ -75,18 +75,20 @@ Reading? interpret(Decoding heard, {required bool hasAnswer}) {
   final best = heard.readings.firstOrNull;
   if (best == null) return null;
   final limit = switch (best) {
-    // "Oh no" starts around 0.75, but a correction changes the history. Real
-    // ones score under 0.6.
+    // "Oh no" and a mumbled "Ana" start around 0.75, but a correction changes
+    // the history. Real ones score under 0.6.
     Reading(intent: Intent.wrongWord) => 0.7,
     Reading(bare: true) => 0.75,
     _ => 1.0,
   };
   if (heard.misfit > limit) return null;
   if (best.bare && _everyday.contains(best.word)) return null;
-  if (best.word == null && !hasAnswer && best.intent != Intent.dictate) {
-    return null;
-  }
-  return best;
+  return switch (best.intent) {
+    // "Hello Anna, how was your day?" is for someone else.
+    Intent.greet || Intent.call => heard.heard.length <= 16 ? best : null,
+    Intent.dictate => best,
+    _ => best.word != null || hasAnswer ? best : null,
+  };
 }
 
 /// Letters fit this well when someone really is spelling. Measured like the
@@ -199,6 +201,13 @@ class Companion extends ChangeNotifier {
 
   /// How far into the answer's speech Ana has read, in characters.
   final ValueNotifier<int> progress = ValueNotifier(0);
+
+  /// The same for whatever Ana is saying, answer or not.
+  final ValueNotifier<int> spoken = ValueNotifier(0);
+
+  /// How Ana answered the last greeting.
+  Speech? _greeting;
+  final _random = math.Random();
 
   String _saying = '';
 
@@ -315,7 +324,7 @@ class Companion extends ChangeNotifier {
     if (_phase != Phase.speaking || _hushed) return;
     final turn = _turn;
     // Some voices don't report progress, and then it could be any moment.
-    final at = progress.value;
+    final at = spoken.value;
     final nearby = at == 0
         ? _saying
         : _saying.substring(
@@ -368,11 +377,13 @@ class Companion extends ChangeNotifier {
     final reading = interpret(heard, hasAnswer: _answer != null);
     // Halfway through a spelling, a short word is a letter misheard: the next
     // letters may yet make sense of it.
-    final misheard =
-        _spelled != null &&
-        reading != null &&
-        (reading.intent == Intent.wrongWord ||
-            reading.word != null && reading.bare && heard.heard.length <= 6);
+    final misheard = switch (reading) {
+      Reading(intent: Intent.greet || Intent.call) => spelling != null,
+      Reading(intent: Intent.wrongWord) => _spelled != null,
+      Reading(word: _?, bare: true) =>
+        _spelled != null && heard.heard.length <= 6,
+      _ => false,
+    };
     if (reading != null && !misheard) {
       if (reading.bare && reading.word != null && maybeLetters(heard.heard)) {
         _held = heard;
@@ -494,9 +505,12 @@ class Companion extends ChangeNotifier {
     if (reading.intent == Intent.dictate) {
       return _askForSpelling(phraseGoAhead());
     }
+    if (reading.intent == Intent.greet || reading.intent == Intent.call) {
+      return _greet();
+    }
     final answer = _answer!;
     switch (reading.intent) {
-      case Intent.dictate:
+      case Intent.dictate || Intent.greet || Intent.call:
         break;
       case Intent.stop:
         _listen();
@@ -526,6 +540,17 @@ class Companion extends ChangeNotifier {
           answer.doubts,
         );
     }
+  }
+
+  /// Answers a greeting, never twice the same way in a row.
+  Future<void> _greet() async {
+    // The reader has gone on to what they wanted, which matters more.
+    if (_talking || _unheard.isNotEmpty) return _listen();
+    final others = [
+      for (final greeting in greetings)
+        if (greeting != _greeting) greeting,
+    ];
+    await _say(_greeting = others[_random.nextInt(others.length)]);
   }
 
   /// Says [speech], then expects letters.
@@ -606,8 +631,6 @@ class Companion extends ChangeNotifier {
       ),
     );
     if (turn != _turn) return;
-    // The answer on screen has been read already.
-    progress.value = _answer?.speech.text.length ?? 0;
     if (before == Phase.needsMicrophone) _set(before);
   }
 
@@ -668,12 +691,18 @@ class Companion extends ChangeNotifier {
 
   Future<void> _say(Speech speech, {bool thenSpell = false}) async {
     final turn = ++_turn;
+    final answering = identical(speech, _answer?.speech);
+    void reach(int offset) {
+      spoken.value = offset;
+      if (answering) progress.value = offset;
+    }
+
     _saying = speech.text;
     _hushed = false;
     _stopSpelling();
     _forgetSpeech();
     _awaitingLetters = thenSpell;
-    progress.value = 0;
+    reach(0);
     _set(Phase.speaking);
     String? notice;
     try {
@@ -682,14 +711,14 @@ class Companion extends ChangeNotifier {
         speech.text,
         pauses: speech.pauses,
         onProgress: (offset) {
-          if (turn == _turn) progress.value = offset;
+          if (turn == _turn) reach(offset);
         },
       );
     } on Exception {
       notice = "This device's voice isn't working, so I can only show you";
     }
     if (turn != _turn) return;
-    progress.value = speech.text.length;
+    reach(speech.text.length);
     await _listenAgain(turn, notice: notice);
   }
 
@@ -712,6 +741,7 @@ class Companion extends ChangeNotifier {
     ears.stop();
     level.dispose();
     progress.dispose();
+    spoken.dispose();
     super.dispose();
   }
 }
