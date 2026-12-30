@@ -183,6 +183,19 @@ void main() {
     });
   }
 
+  test('Given "oh no" comes close to a correction, '
+      'When Ana decides what it means, '
+      'Then it is not for her', () {
+    // Given
+    const heard = Decoding([Reading(Intent.wrongWord, null, 0)], 'oh no', 0.8);
+
+    // When
+    final meant = interpret(heard, hasAnswer: true);
+
+    // Then
+    expect(meant, isNull);
+  });
+
   test('Given Ana has not been asked anything, '
       'When the reader says "let me spell it", '
       'Then they want to spell', () {

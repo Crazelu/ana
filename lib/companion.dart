@@ -73,7 +73,15 @@ const _doubt = 8.0;
 /// 0.65, while conversation starts around 0.9.
 Reading? interpret(Decoding heard, {required bool hasAnswer}) {
   final best = heard.readings.firstOrNull;
-  if (best == null || heard.misfit > (best.bare ? 0.75 : 1.0)) return null;
+  if (best == null) return null;
+  final limit = switch (best) {
+    // "Oh no" starts around 0.75, but a correction changes the history. Real
+    // ones score under 0.6.
+    Reading(intent: Intent.wrongWord) => 0.7,
+    Reading(bare: true) => 0.75,
+    _ => 1.0,
+  };
+  if (heard.misfit > limit) return null;
   if (best.bare && _everyday.contains(best.word)) return null;
   if (best.word == null && !hasAnswer && best.intent != Intent.dictate) {
     return null;
