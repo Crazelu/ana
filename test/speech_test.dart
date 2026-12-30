@@ -329,7 +329,10 @@ void main() {
     });
   }
 
-  group('Voices:', () {
+  test('Given an Android phone with all kinds of voices, '
+      'When they are read, '
+      'Then the English ones that work offline are left', () {
+    // Given
     Map<String, String> android(
       String name,
       String locale,
@@ -341,6 +344,36 @@ void main() {
       'quality': quality,
       'network_required': online ? '1' : '0',
     };
+    final installed = [
+      android('cloud', 'en-US', 'very high', online: true),
+      android('french', 'fr-FR', 'very high'),
+      android('british', 'en-GB', 'high'),
+      android('american', 'en-US', 'high'),
+    ];
+
+    // When
+    final voices = readVoices(installed);
+
+    // Then
+    expect(voices.map((v) => v.name), ['british', 'american']);
+    expect(bestVoice(voices)?.name, 'american');
+  });
+
+  test('Given a phone without voices, '
+      'When they are read, '
+      'Then there is no best one', () {
+    // Given
+    const Object? installed = null;
+
+    // When
+    final voices = readVoices(installed);
+
+    // Then
+    expect(voices, isEmpty);
+    expect(bestVoice(voices), isNull);
+  });
+
+  group('Given an iPhone', () {
     Map<String, String> apple(String name, String quality, [String? id]) => {
       'name': name,
       'locale': 'en-US',
@@ -348,40 +381,7 @@ void main() {
       'identifier': id ?? 'com.apple.voice.$name',
     };
 
-    test('Given a phone with all kinds of voices, '
-        'When they are read, '
-        'Then the English ones that work offline are left', () {
-      // Given
-      final installed = [
-        android('cloud', 'en-US', 'very high', online: true),
-        android('french', 'fr-FR', 'very high'),
-        android('british', 'en-GB', 'high'),
-        android('american', 'en-US', 'high'),
-      ];
-
-      // When
-      final voices = readVoices(installed);
-
-      // Then
-      expect(voices.map((v) => v.name), ['british', 'american']);
-      expect(bestVoice(voices)?.name, 'american');
-    });
-
-    test('Given a phone without voices, '
-        'When they are read, '
-        'Then there is no best one', () {
-      // Given
-      const Object? installed = null;
-
-      // When
-      final voices = readVoices(installed);
-
-      // Then
-      expect(voices, isEmpty);
-      expect(bestVoice(voices), isNull);
-    });
-
-    test('Given an iPhone with a novelty voice, '
+    test('with a novelty voice, '
         'When its voices are read, '
         'Then that one is left out', () {
       // Given
@@ -407,7 +407,7 @@ void main() {
       ('an enhanced voice as well', [plain, siri, enhanced], 'Zoe'),
       ('a premium voice as well', [plain, siri, enhanced, premium], 'Ava'),
     ]) {
-      test('Given an iPhone with $name, '
+      test('with $name, '
           'When the best is chosen, '
           'Then it is $best', () {
         // Given

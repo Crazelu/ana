@@ -269,151 +269,149 @@ void main() {
     expect(bench.phase, Phase.listening);
   });
 
-  group('Search:', () {
-    Future<void> openSearch(WidgetTester tester, Bench bench) async {
-      await tester.tap(find.byTooltip('Type a word'));
-      await settle(tester, bench);
-    }
+  Future<void> openSearch(WidgetTester tester, Bench bench) async {
+    await tester.tap(find.byTooltip('Type a word'));
+    await settle(tester, bench);
+  }
 
-    Future<void> type(WidgetTester tester, Bench bench, String text) async {
-      await tester.enterText(find.byType(TextField), text);
-      await settle(tester, bench);
-    }
+  Future<void> typeWord(WidgetTester tester, Bench bench, String text) async {
+    await tester.enterText(find.byType(TextField), text);
+    await settle(tester, bench);
+  }
 
-    final match = find.text('incredulous', findRichText: true);
+  final match = find.text('incredulous', findRichText: true);
 
-    for (final (name, size, text) in screens) {
-      testApp('Given search is open on $name, '
-          'When an unknown word is submitted, '
-          'Then Ana says she lacks it', (tester) async {
-        // Given
-        final bench = await openApp(tester, size: size, text: text);
-        await openSearch(tester, bench);
-
-        // When
-        await tester.enterText(find.byType(TextField), 'qwertz');
-        await tester.testTextInput.receiveAction(TextInputAction.search);
-        await settle(tester, bench);
-
-        // Then
-        expect(find.textContaining('I don’t have “qwertz”'), findsOneWidget);
-      });
-
-      testApp('Given an unknown word was submitted on $name, '
-          'When another is typed, '
-          'Then matches take the place of the message', (tester) async {
-        // Given
-        final bench = await openApp(tester, size: size, text: text);
-        await openSearch(tester, bench);
-        await tester.enterText(find.byType(TextField), 'qwertz');
-        await tester.testTextInput.receiveAction(TextInputAction.search);
-        await settle(tester, bench);
-
-        // When
-        await type(tester, bench, 'incredul');
-
-        // Then
-        expect(find.textContaining('I don’t have'), findsNothing);
-        expect(
-          tester.getSemantics(match),
-          isSemantics(label: 'incredulous', isButton: true, hasTapAction: true),
-        );
-      });
-
-      testApp('Given a match is showing on $name, '
-          'When it is tapped, '
-          'Then the word is shown without reading it out', (tester) async {
-        // Given
-        final bench = await openApp(tester, size: size, text: text);
-        await openSearch(tester, bench);
-        await type(tester, bench, 'incredul');
-
-        // When
-        await tester.tap(match);
-        await settle(tester, bench);
-
-        // Then
-        expect(find.byType(TextField), findsNothing);
-        expect(find.bySemanticsLabel('incredulous'), findsOneWidget);
-        expect(bench.said, isEmpty);
-      });
-
-      testApp('Given a typed word is showing on $name, '
-          'When the reader asks for it out loud, '
-          'Then Ana reads it', (tester) async {
-        // Given
-        final bench = await openApp(tester, size: size, text: text);
-        await openSearch(tester, bench);
-        await type(tester, bench, 'incredul');
-        await tester.tap(match);
-        await settle(tester, bench);
-
-        // When
-        await tester.tap(find.byTooltip('Read it out loud'));
-        await settle(tester, bench);
-
-        // Then
-        expect(bench.said.single, startsWith('Incredulous'));
-      });
-    }
-
-    testApp('Given the home page, '
-        'When search is opened, '
-        'Then it grows over the page without a hitch', (tester) async {
+  for (final (name, size, text) in screens) {
+    testApp('Given search is open on $name, '
+        'When an unknown word is submitted, '
+        'Then Ana says she lacks it', (tester) async {
       // Given
-      await openApp(tester);
-
-      // When
-      await tester.tap(find.byTooltip('Type a word'));
-      await tester.pump();
-      for (var frame = 0; frame < 12; frame++) {
-        await tester.pump(const Duration(milliseconds: 40));
-        expect(tester.takeException(), isNull);
-      }
-
-      // Then
-      expect(find.byType(TextField), findsOneWidget);
-      expect(find.text('Met a new word?'), findsOneWidget);
-      expect(find.semantics.byLabel('Pause listening'), findsNothing);
-    });
-
-    testApp('Given search is open, '
-        'When Escape is pressed, '
-        'Then it makes way for the page', (tester) async {
-      // Given
-      final bench = await openApp(tester);
+      final bench = await openApp(tester, size: size, text: text);
       await openSearch(tester, bench);
 
       // When
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.enterText(find.byType(TextField), 'qwertz');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await settle(tester, bench);
+
+      // Then
+      expect(find.textContaining('I don’t have “qwertz”'), findsOneWidget);
+    });
+
+    testApp('Given an unknown word was submitted on $name, '
+        'When another is typed, '
+        'Then matches take the place of the message', (tester) async {
+      // Given
+      final bench = await openApp(tester, size: size, text: text);
+      await openSearch(tester, bench);
+      await tester.enterText(find.byType(TextField), 'qwertz');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await settle(tester, bench);
+
+      // When
+      await typeWord(tester, bench, 'incredul');
+
+      // Then
+      expect(find.textContaining('I don’t have'), findsNothing);
+      expect(
+        tester.getSemantics(match),
+        isSemantics(label: 'incredulous', isButton: true, hasTapAction: true),
+      );
+    });
+
+    testApp('Given a match is showing on $name, '
+        'When it is tapped, '
+        'Then the word is shown without reading it out', (tester) async {
+      // Given
+      final bench = await openApp(tester, size: size, text: text);
+      await openSearch(tester, bench);
+      await typeWord(tester, bench, 'incredul');
+
+      // When
+      await tester.tap(match);
       await settle(tester, bench);
 
       // Then
       expect(find.byType(TextField), findsNothing);
-      expect(find.semantics.byLabel('Pause listening'), findsOne);
+      expect(find.bySemanticsLabel('incredulous'), findsOneWidget);
+      expect(bench.said, isEmpty);
     });
 
-    testApp('Given search has been closed, '
-        'When ⌘F is pressed, '
-        'Then it opens again', (tester) async {
+    testApp('Given a typed word is showing on $name, '
+        'When the reader asks for it out loud, '
+        'Then Ana reads it', (tester) async {
       // Given
-      final bench = await openApp(tester);
+      final bench = await openApp(tester, size: size, text: text);
       await openSearch(tester, bench);
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await typeWord(tester, bench, 'incredul');
+      await tester.tap(match);
       await settle(tester, bench);
 
       // When
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
-      await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      await tester.tap(find.byTooltip('Read it out loud'));
       await settle(tester, bench);
 
       // Then
-      expect(find.byType(TextField), findsOneWidget);
+      expect(bench.said.single, startsWith('Incredulous'));
     });
+  }
+
+  testApp('Given the home page, '
+      'When search is opened, '
+      'Then it grows over the page without a hitch', (tester) async {
+    // Given
+    await openApp(tester);
+
+    // When
+    await tester.tap(find.byTooltip('Type a word'));
+    await tester.pump();
+    for (var frame = 0; frame < 12; frame++) {
+      await tester.pump(const Duration(milliseconds: 40));
+      expect(tester.takeException(), isNull);
+    }
+
+    // Then
+    expect(find.byType(TextField), findsOneWidget);
+    expect(find.text('Met a new word?'), findsOneWidget);
+    expect(find.semantics.byLabel('Pause listening'), findsNothing);
   });
 
-  group('Sliding a word aside:', () {
+  testApp('Given search is open, '
+      'When Escape is pressed, '
+      'Then it makes way for the page', (tester) async {
+    // Given
+    final bench = await openApp(tester);
+    await openSearch(tester, bench);
+
+    // When
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await settle(tester, bench);
+
+    // Then
+    expect(find.byType(TextField), findsNothing);
+    expect(find.semantics.byLabel('Pause listening'), findsOne);
+  });
+
+  testApp('Given search has been closed, '
+      'When ⌘F is pressed, '
+      'Then it opens again', (tester) async {
+    // Given
+    final bench = await openApp(tester);
+    await openSearch(tester, bench);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await settle(tester, bench);
+
+    // When
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    await settle(tester, bench);
+
+    // Then
+    expect(find.byType(TextField), findsOneWidget);
+  });
+
+  group('Given the history', () {
     /// The history is open, with "wry" above "gaunt".
     Future<Bench> openHistory(
       WidgetTester tester, {
@@ -469,7 +467,7 @@ void main() {
     }
 
     for (final (name, size, text) in screens) {
-      testApp('Given the history on $name, '
+      testApp('on $name, '
           'When a word is slid a little, '
           'Then it goes back', (tester) async {
         // Given
@@ -483,7 +481,7 @@ void main() {
         expect(find.byIcon(Icons.delete_outline), findsNothing);
       });
 
-      testApp('Given the history on $name, '
+      testApp('on $name, '
           'When a word is slid far, '
           'Then it is removed', (tester) async {
         // Given
@@ -561,7 +559,23 @@ void main() {
     });
   }
 
-  group('Voices:', () {
+  for (final (name, size, text) in screens) {
+    testApp('Given no voice has been picked on $name, '
+        'When the voices are opened, '
+        'Then they name the one in use', (tester) async {
+      // Given
+      final bench = await openApp(tester, size: size, text: text);
+
+      // When
+      await tester.tap(find.byTooltip('Ana’s voice'));
+      await settle(tester, bench);
+
+      // Then
+      expect(find.text('Right now that’s Ava'), findsOneWidget);
+    });
+  }
+
+  group('Given the voices are open,', () {
     Future<Bench> openVoices(
       WidgetTester tester, {
       Size size = const Size(360, 640),
@@ -591,8 +605,7 @@ void main() {
       await settle(tester, bench);
     }
 
-    testApp('Given the voices are open, '
-        'When the reader scrolls down, '
+    testApp('When the reader scrolls down, '
         'Then the close button stays in reach', (tester) async {
       // Given
       await openVoices(tester);
@@ -613,7 +626,7 @@ void main() {
                 tester.drag(find.text('Ana’s voice'), const Offset(0, 500)),
           ),
         ]) {
-      testApp('Given the voices are open and scrolled, '
+      testApp('and scrolled down, '
           'When $action, '
           'Then they close', (tester) async {
         // Given
@@ -631,21 +644,7 @@ void main() {
     }
 
     for (final (name, size, text) in screens) {
-      testApp('Given no voice has been picked on $name, '
-          'When the voices are opened, '
-          'Then they name the one in use', (tester) async {
-        // Given
-        final bench = await openApp(tester, size: size, text: text);
-
-        // When
-        await tester.tap(find.byTooltip('Ana’s voice'));
-        await settle(tester, bench);
-
-        // Then
-        expect(find.text('Right now that’s Ava'), findsOneWidget);
-      });
-
-      testApp('Given the voices are open on $name, '
+      testApp('on $name, '
           'When one is picked, '
           'Then Ana introduces herself with it', (tester) async {
         // Given
@@ -660,7 +659,7 @@ void main() {
         expect(bench.phase, Phase.listening);
       });
 
-      testApp('Given the voices are open on $name, '
+      testApp('on $name, '
           'When the reader wants more of them, '
           'Then the settings open', (tester) async {
         // Given

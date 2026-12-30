@@ -710,397 +710,388 @@ void main() {
     ]);
   });
 
-  group('Spelling:', () {
-    /// Letters heard so far, and the words they could make.
-    Decoding letters(
-      String letters, {
-      List<String> words = const [],
-      double wordMisfit = 0.2,
-      bool corrects = false,
-    }) => Decoding(
-      const [],
-      letters.split('').join(' '),
-      double.infinity,
-      spelling: Spelling(
-        letters,
-        0.2,
-        words: words,
-        wordMisfit: words.isEmpty ? double.infinity : wordMisfit,
-        corrects: corrects,
-      ),
+  /// Letters heard so far, and the words they could make.
+  Decoding letters(
+    String letters, {
+    List<String> words = const [],
+    double wordMisfit = 0.2,
+    bool corrects = false,
+  }) => Decoding(
+    const [],
+    letters.split('').join(' '),
+    double.infinity,
+    spelling: Spelling(
+      letters,
+      0.2,
+      words: words,
+      wordMisfit: words.isEmpty ? double.infinity : wordMisfit,
+      corrects: corrects,
+    ),
+  );
+
+  /// A sound that may be a word or a misheard letter.
+  Decoding ambiguous(String word) =>
+      Decoding([Reading(Intent.define, word, 0, bare: true)], word, 0);
+
+  /// The reader spells [word] in one go, and Ana answers.
+  Future<void> spell(Bench bench, String word, {bool corrects = false}) async {
+    await bench.hearLetters(letters(word, words: [word], corrects: corrects));
+    await bench.noMoreLetters();
+  }
+
+  test('Given Ana is listening, '
+      'When the reader spells the start of a word, '
+      'Then she shows the letters and waits for more', () async {
+    // Given
+    final bench = await listening();
+
+    // When
+    await bench.hearLetters(letters('enth'));
+
+    // Then
+    expect(bench.companion.spelling, 'enth');
+    expect(bench.ears.kept, 1);
+    expect(bench.said, isEmpty);
+  });
+
+  test('Given the start of a word has been spelled, '
+      'When the rest follows, '
+      'Then the pieces are joined, and more could still come', () async {
+    // Given
+    final bench = await listening();
+    await bench.hearLetters(letters('enth'));
+
+    // When
+    await bench.hearLetters(
+      Decoding.nothing, // What the second piece means on its own.
+      letters('enthralled', words: ['enthralled', 'inthralled']),
     );
 
-    /// A sound that may be a word or a misheard letter.
-    Decoding ambiguous(String word) =>
-        Decoding([Reading(Intent.define, word, 0, bare: true)], word, 0);
+    // Then
+    expect(bench.companion.spelling, 'enthralled');
+    expect(bench.said, isEmpty);
+  });
 
-    /// The reader spells [word] in one go, and Ana answers.
-    Future<void> spell(
-      Bench bench,
-      String word, {
-      bool corrects = false,
-    }) async {
-      await bench.hearLetters(letters(word, words: [word], corrects: corrects));
-      await bench.noMoreLetters();
+  test('Given a word has been spelled in two pieces, '
+      'When no more letters come, '
+      'Then Ana defines it', () async {
+    // Given
+    final bench = await listening();
+    await bench.hearLetters(letters('enth'));
+    await bench.hearLetters(
+      Decoding.nothing,
+      letters('enthralled', words: ['enthralled', 'inthralled']),
+    );
+
+    // When
+    await bench.noMoreLetters();
+
+    // Then
+    expect(bench.said.single, startsWith('Enthralled: adjective.'));
+    expect(bench.companion.answer!.soundsLike, ['inthralled']);
+    expect(bench.companion.spelling, isNull);
+    expect(bench.ears.kept, 0);
+  });
+
+  test('Given Ana is listening, '
+      'When she hears "see", '
+      'Then she waits, as it may be a C', () async {
+    // Given
+    final bench = await listening();
+
+    // When
+    await bench.hearLetters(ambiguous('see'));
+
+    // Then
+    expect(bench.said, isEmpty);
+  });
+
+  test('Given Ana has heard "see", '
+      'When letters follow, '
+      'Then it was a C', () async {
+    // Given
+    final bench = await listening();
+    await bench.hearLetters(ambiguous('see'));
+
+    // When
+    await bench.hearLetters(
+      Decoding.nothing,
+      letters('coterie', words: ['coterie']),
+    );
+    await bench.noMoreLetters();
+
+    // Then
+    expect(bench.said.single, startsWith('Coterie'));
+  });
+
+  test('Given Ana has heard "see", '
+      'When no letters follow, '
+      'Then it was the word', () async {
+    // Given
+    final bench = await listening();
+    await bench.hearLetters(ambiguous('see'));
+
+    // When
+    await bench.noMoreLetters();
+
+    // Then
+    expect(bench.said.single, startsWith('See'));
+  });
+
+  test('Given the start of a word has been spelled, '
+      'When letters are misheard as words, '
+      'Then Ana goes on collecting', () async {
+    // Given
+    final bench = await listening();
+    await bench.hearLetters(letters('enth', words: ['tenth']));
+
+    // When
+    await bench.hearLetters(ambiguous('see'));
+    await bench.hearLetters(ambiguous('elf'));
+
+    // Then
+    expect(bench.said, isEmpty);
+    expect(bench.companion.spelling, 'enth');
+    expect(bench.ears.kept, 3);
+  });
+
+  test('Given letters have been misheard as words, '
+      'When the last ones make sense of them, '
+      'Then Ana defines the word', () async {
+    // Given
+    final bench = await listening();
+    await bench.hearLetters(letters('enth', words: ['tenth']));
+    await bench.hearLetters(ambiguous('see'));
+    await bench.hearLetters(ambiguous('elf'));
+
+    // When
+    await bench.hearLetters(
+      Decoding.nothing,
+      letters('enthralled', words: ['enthralled']),
+    );
+    await bench.noMoreLetters();
+
+    // Then
+    expect(bench.said.single, startsWith('Enthralled'));
+  });
+
+  /// Ana is still thinking about the first piece when the second arrives and
+  /// the third begins. Then she catches up.
+  Future<Bench> caughtUp() async {
+    final bench = await listening();
+    final thinking = bench.thinking = Completer();
+    await bench.hearLetters(letters('enth', words: ['tenth']));
+    bench.ears.kept = 1; // The service is a step ahead of Ana here.
+    await bench.hearLetters(
+      Decoding.nothing,
+      letters('enthralled', words: ['enthralled']),
+    );
+    expect(bench.phase, Phase.thinking);
+    bench.ears.controller.add(const SpeechStarted());
+    thinking.complete();
+    await bench.settle();
+    return bench;
+  }
+
+  test('Given letters arrived while Ana was thinking, '
+      'When the reader is still speaking, '
+      'Then she has them all and holds her answer', () async {
+    // Given
+    final bench = await caughtUp();
+
+    // When
+    await bench.noMoreLetters();
+
+    // Then
+    expect(bench.phase, Phase.hearing);
+    expect(bench.companion.spelling, 'enthralled');
+    expect(bench.said, isEmpty);
+  });
+
+  test('Given letters arrived while Ana was thinking, '
+      'When the reader falls silent, '
+      'Then she defines the word', () async {
+    // Given
+    final bench = await caughtUp();
+
+    // When
+    bench.ears.controller.add(const SpeechEnded(null));
+    await bench.noMoreLetters();
+
+    // Then
+    expect(bench.said.single, startsWith('Enthralled'));
+    expect(bench.phase, Phase.listening);
+  });
+
+  test('Given Ana has guessed wrong twice, '
+      'When the reader spells the word, '
+      'Then it replaces the guess in the history', () async {
+    // Given
+    final bench = await defined(['enter', 'enthrone']);
+    await bench.hear(Intent.wrongWord);
+
+    // When
+    await spell(bench, 'enthralled');
+
+    // Then
+    expect(bench.remembered, ['enthralled']);
+  });
+
+  test('Given Ana has defined a word, '
+      'When the reader spells another, '
+      'Then both are in the history', () async {
+    // Given
+    final bench = await defined(['gaunt']);
+
+    // When
+    await spell(bench, 'wry');
+
+    // Then
+    expect(bench.remembered, unorderedEquals(['wry', 'gaunt']));
+  });
+
+  test('Given two words are in the history, '
+      'When the reader says "no" and spells one, '
+      'Then it replaces only the last', () async {
+    // Given
+    final bench = await defined(['gaunt']);
+    await spell(bench, 'wry');
+
+    // When
+    await spell(bench, 'rye', corrects: true);
+
+    // Then
+    expect(bench.remembered, ['rye', 'gaunt']);
+  });
+
+  test('Given Ana has defined a word she may have misheard, '
+      'When the reader says "let me spell it", '
+      'Then the spelled word replaces it', () async {
+    // Given
+    final bench = await defined(['enter']);
+
+    // When
+    await bench.hear(Intent.dictate);
+    await spell(bench, 'enthralled');
+
+    // Then
+    expect(bench.remembered, ['enthralled']);
+  });
+
+  test('Given a word was spelled, so not misheard, '
+      'When the reader says "let me spell it" for others, '
+      'Then all are in the history', () async {
+    // Given
+    final bench = await listening();
+    await bench.hear(Intent.dictate);
+    await spell(bench, 'enthralled');
+
+    // When
+    for (final word in ['coterie', 'cacophony']) {
+      await bench.hear(Intent.dictate);
+      await spell(bench, word);
     }
 
-    test('Given Ana is listening, '
-        'When the reader spells the start of a word, '
-        'Then she shows the letters and waits for more', () async {
-      // Given
-      final bench = await listening();
-
-      // When
-      await bench.hearLetters(letters('enth'));
-
-      // Then
-      expect(bench.companion.spelling, 'enth');
-      expect(bench.ears.kept, 1);
-      expect(bench.said, isEmpty);
-    });
-
-    test('Given the start of a word has been spelled, '
-        'When the rest follows, '
-        'Then the pieces are joined, and more could still come', () async {
-      // Given
-      final bench = await listening();
-      await bench.hearLetters(letters('enth'));
-
-      // When
-      await bench.hearLetters(
-        Decoding.nothing, // What the second piece means on its own.
-        letters('enthralled', words: ['enthralled', 'inthralled']),
-      );
-
-      // Then
-      expect(bench.companion.spelling, 'enthralled');
-      expect(bench.said, isEmpty);
-    });
-
-    test('Given a word has been spelled in two pieces, '
-        'When no more letters come, '
-        'Then Ana defines it', () async {
-      // Given
-      final bench = await listening();
-      await bench.hearLetters(letters('enth'));
-      await bench.hearLetters(
-        Decoding.nothing,
-        letters('enthralled', words: ['enthralled', 'inthralled']),
-      );
-
-      // When
-      await bench.noMoreLetters();
-
-      // Then
-      expect(bench.said.single, startsWith('Enthralled: adjective.'));
-      expect(bench.companion.answer!.soundsLike, ['inthralled']);
-      expect(bench.companion.spelling, isNull);
-      expect(bench.ears.kept, 0);
-    });
-
-    test('Given Ana is listening, '
-        'When she hears "see", '
-        'Then she waits, as it may be a C', () async {
-      // Given
-      final bench = await listening();
-
-      // When
-      await bench.hearLetters(ambiguous('see'));
-
-      // Then
-      expect(bench.said, isEmpty);
-    });
-
-    test('Given Ana has heard "see", '
-        'When letters follow, '
-        'Then it was a C', () async {
-      // Given
-      final bench = await listening();
-      await bench.hearLetters(ambiguous('see'));
-
-      // When
-      await bench.hearLetters(
-        Decoding.nothing,
-        letters('coterie', words: ['coterie']),
-      );
-      await bench.noMoreLetters();
-
-      // Then
-      expect(bench.said.single, startsWith('Coterie'));
-    });
-
-    test('Given Ana has heard "see", '
-        'When no letters follow, '
-        'Then it was the word', () async {
-      // Given
-      final bench = await listening();
-      await bench.hearLetters(ambiguous('see'));
-
-      // When
-      await bench.noMoreLetters();
-
-      // Then
-      expect(bench.said.single, startsWith('See'));
-    });
-
-    test('Given the start of a word has been spelled, '
-        'When letters are misheard as words, '
-        'Then Ana goes on collecting', () async {
-      // Given
-      final bench = await listening();
-      await bench.hearLetters(letters('enth', words: ['tenth']));
-
-      // When
-      await bench.hearLetters(ambiguous('see'));
-      await bench.hearLetters(ambiguous('elf'));
-
-      // Then
-      expect(bench.said, isEmpty);
-      expect(bench.companion.spelling, 'enth');
-      expect(bench.ears.kept, 3);
-    });
-
-    test('Given letters have been misheard as words, '
-        'When the last ones make sense of them, '
-        'Then Ana defines the word', () async {
-      // Given
-      final bench = await listening();
-      await bench.hearLetters(letters('enth', words: ['tenth']));
-      await bench.hearLetters(ambiguous('see'));
-      await bench.hearLetters(ambiguous('elf'));
-
-      // When
-      await bench.hearLetters(
-        Decoding.nothing,
-        letters('enthralled', words: ['enthralled']),
-      );
-      await bench.noMoreLetters();
-
-      // Then
-      expect(bench.said.single, startsWith('Enthralled'));
-    });
-
-    /// Ana is still thinking about the first piece when the second arrives and
-    /// the third begins. Then she catches up.
-    Future<Bench> caughtUp() async {
-      final bench = await listening();
-      final thinking = bench.thinking = Completer();
-      await bench.hearLetters(letters('enth', words: ['tenth']));
-      bench.ears.kept = 1; // The service is a step ahead of Ana here.
-      await bench.hearLetters(
-        Decoding.nothing,
-        letters('enthralled', words: ['enthralled']),
-      );
-      expect(bench.phase, Phase.thinking);
-      bench.ears.controller.add(const SpeechStarted());
-      thinking.complete();
-      await bench.settle();
-      return bench;
-    }
-
-    test('Given letters arrived while Ana was thinking, '
-        'When the reader is still speaking, '
-        'Then she has them all and holds her answer', () async {
-      // Given
-      final bench = await caughtUp();
-
-      // When
-      await bench.noMoreLetters();
-
-      // Then
-      expect(bench.phase, Phase.hearing);
-      expect(bench.companion.spelling, 'enthralled');
-      expect(bench.said, isEmpty);
-    });
-
-    test('Given letters arrived while Ana was thinking, '
-        'When the reader falls silent, '
-        'Then she defines the word', () async {
-      // Given
-      final bench = await caughtUp();
-
-      // When
-      bench.ears.controller.add(const SpeechEnded(null));
-      await bench.noMoreLetters();
-
-      // Then
-      expect(bench.said.single, startsWith('Enthralled'));
-      expect(bench.phase, Phase.listening);
-    });
-
-    test('Given Ana has guessed wrong twice, '
-        'When the reader spells the word, '
-        'Then it replaces the guess in the history', () async {
-      // Given
-      final bench = await defined(['enter', 'enthrone']);
-      await bench.hear(Intent.wrongWord);
-
-      // When
-      await spell(bench, 'enthralled');
-
-      // Then
-      expect(bench.remembered, ['enthralled']);
-    });
-
-    test('Given Ana has defined a word, '
-        'When the reader spells another, '
-        'Then both are in the history', () async {
-      // Given
-      final bench = await defined(['gaunt']);
-
-      // When
-      await spell(bench, 'wry');
-
-      // Then
-      expect(bench.remembered, unorderedEquals(['wry', 'gaunt']));
-    });
-
-    test('Given two words are in the history, '
-        'When the reader says "no" and spells one, '
-        'Then it replaces only the last', () async {
-      // Given
-      final bench = await defined(['gaunt']);
-      await spell(bench, 'wry');
-
-      // When
-      await spell(bench, 'rye', corrects: true);
-
-      // Then
-      expect(bench.remembered, ['rye', 'gaunt']);
-    });
-
-    test('Given Ana has defined a word she may have misheard, '
-        'When the reader says "let me spell it", '
-        'Then the spelled word replaces it', () async {
-      // Given
-      final bench = await defined(['enter']);
-
-      // When
-      await bench.hear(Intent.dictate);
-      await spell(bench, 'enthralled');
-
-      // Then
-      expect(bench.remembered, ['enthralled']);
-    });
-
-    test('Given a word was spelled, so not misheard, '
-        'When the reader says "let me spell it" for others, '
-        'Then all are in the history', () async {
-      // Given
-      final bench = await listening();
-      await bench.hear(Intent.dictate);
-      await spell(bench, 'enthralled');
-
-      // When
-      for (final word in ['coterie', 'cacophony']) {
-        await bench.hear(Intent.dictate);
-        await spell(bench, word);
-      }
-
-      // Then
-      expect(bench.remembered, ['cacophony', 'coterie', 'enthralled']);
-    });
-
-    test('Given Ana is listening, '
-        'When the reader says "let me spell it", '
-        'Then she invites them to', () async {
-      // Given
-      final bench = await listening();
-
-      // When
-      await bench.hear(Intent.dictate);
-
-      // Then
-      expect(bench.said.single, 'Go ahead, spell it.');
-      expect(bench.companion.spelling, '');
-    });
-
-    test('Given Ana has invited the reader to spell, '
-        'When they do, '
-        'Then she defines the word', () async {
-      // Given
-      final bench = await listening();
-      await bench.hear(Intent.dictate);
-
-      // When
-      await spell(bench, 'wry');
-
-      // Then
-      expect(bench.said.last, startsWith('Wry'));
-    });
-
-    test('Given Ana has invited the reader to spell, '
-        'When nothing comes, '
-        'Then she gives up quietly', () async {
-      // Given
-      final bench = await listening();
-      await bench.hear(Intent.dictate);
-
-      // When
-      await Future<void>.delayed(const Duration(milliseconds: 1300));
-
-      // Then
-      expect(bench.companion.spelling, isNull);
-      expect(bench.phase, Phase.listening);
-      expect(bench.said, hasLength(1));
-    });
-
-    /// The reader has spelled something that is no word.
-    Future<Bench> spelledNonsense() async {
-      final bench = await listening();
-      await bench.hearLetters(
-        letters('perichor', words: ['pericarp'], wordMisfit: 1.2),
-      );
-      return bench;
-    }
-
-    test('Given the letters make no word, '
-        'When no more come, '
-        'Then Ana says so and lets the reader try again', () async {
-      // Given
-      final bench = await spelledNonsense();
-
-      // When
-      await bench.noMoreLetters();
-
-      // Then
-      expect(
-        bench.said.single,
-        contains("don't know a word spelled like that"),
-      );
-      expect(bench.companion.spelling, '');
-    });
-
-    test('Given Ana did not know the spelled word, '
-        'When the reader says another word, '
-        'Then she defines that', () async {
-      // Given
-      final bench = await spelledNonsense();
-      await bench.noMoreLetters();
-
-      // When
-      await bench.hear(Intent.define, ['gaunt']);
-
-      // Then
-      expect(bench.said.last, startsWith('Gaunt'));
-      expect(bench.companion.spelling, isNull);
-    });
-
-    test('Given the start of a word has been spelled, '
-        'When Ana is paused, '
-        'Then she forgets it', () async {
-      // Given
-      final bench = await listening();
-      await bench.hearLetters(letters('enth'));
-
-      // When
-      await bench.companion.poke();
-      await bench.noMoreLetters();
-
-      // Then
-      expect(bench.companion.spelling, isNull);
-      expect(bench.said, isEmpty);
-      expect(bench.phase, Phase.paused);
-    });
+    // Then
+    expect(bench.remembered, ['cacophony', 'coterie', 'enthralled']);
+  });
+
+  test('Given Ana is listening, '
+      'When the reader says "let me spell it", '
+      'Then she invites them to', () async {
+    // Given
+    final bench = await listening();
+
+    // When
+    await bench.hear(Intent.dictate);
+
+    // Then
+    expect(bench.said.single, 'Go ahead, spell it.');
+    expect(bench.companion.spelling, '');
+  });
+
+  test('Given Ana has invited the reader to spell, '
+      'When they do, '
+      'Then she defines the word', () async {
+    // Given
+    final bench = await listening();
+    await bench.hear(Intent.dictate);
+
+    // When
+    await spell(bench, 'wry');
+
+    // Then
+    expect(bench.said.last, startsWith('Wry'));
+  });
+
+  test('Given Ana has invited the reader to spell, '
+      'When nothing comes, '
+      'Then she gives up quietly', () async {
+    // Given
+    final bench = await listening();
+    await bench.hear(Intent.dictate);
+
+    // When
+    await Future<void>.delayed(const Duration(milliseconds: 1300));
+
+    // Then
+    expect(bench.companion.spelling, isNull);
+    expect(bench.phase, Phase.listening);
+    expect(bench.said, hasLength(1));
+  });
+
+  /// The reader has spelled something that is no word.
+  Future<Bench> spelledNonsense() async {
+    final bench = await listening();
+    await bench.hearLetters(
+      letters('perichor', words: ['pericarp'], wordMisfit: 1.2),
+    );
+    return bench;
+  }
+
+  test('Given the letters make no word, '
+      'When no more come, '
+      'Then Ana says so and lets the reader try again', () async {
+    // Given
+    final bench = await spelledNonsense();
+
+    // When
+    await bench.noMoreLetters();
+
+    // Then
+    expect(bench.said.single, contains("don't know a word spelled like that"));
+    expect(bench.companion.spelling, '');
+  });
+
+  test('Given Ana did not know the spelled word, '
+      'When the reader says another word, '
+      'Then she defines that', () async {
+    // Given
+    final bench = await spelledNonsense();
+    await bench.noMoreLetters();
+
+    // When
+    await bench.hear(Intent.define, ['gaunt']);
+
+    // Then
+    expect(bench.said.last, startsWith('Gaunt'));
+    expect(bench.companion.spelling, isNull);
+  });
+
+  test('Given the start of a word has been spelled, '
+      'When Ana is paused, '
+      'Then she forgets it', () async {
+    // Given
+    final bench = await listening();
+    await bench.hearLetters(letters('enth'));
+
+    // When
+    await bench.companion.poke();
+    await bench.noMoreLetters();
+
+    // Then
+    expect(bench.companion.spelling, isNull);
+    expect(bench.said, isEmpty);
+    expect(bench.phase, Phase.paused);
   });
 }
